@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-psu
+  namespace: devops-psu
+  labels:
+    app: devops-psu
+    release-date: "initial"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devops-psu
+  template:
+    metadata:
+      labels:
+        app: devops-psu
+        svc: frontend
+        release-date: "initial"
+    spec:
+      containers:
+        - name: devops-psu-server
+          image: speicherleck/devops-psu:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-devops
+  namespace: devops-psu
+  labels:
+    app: devops-psu
+spec:
+  type: LoadBalancer
+  selector:
+    app: devops-psu
+    svc: frontend
+  ports:
+    - name: http
+      port: 12345
+      targetPort: 8000
+  externalIPs:
+    - 192.168.122.95

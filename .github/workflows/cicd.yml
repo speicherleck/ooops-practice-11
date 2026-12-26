@@ -1,0 +1,61 @@
+name: LINT-TEST-BUILD-CHECK
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies and run pylint
+        run: |
+          pip install -r requirements.txt
+          pylint --disable=too-few-public-methods server/application.py
+
+  unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies and run pytest
+        run: |
+          pip install -r requirements.txt
+          pytest --junitxml=junit/test-results.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: junit/test-results.xml
+          if-no-files-found: ignore
+
+  build-test:
+    needs: [lint, unit-tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application image
+        run: docker build -t test-image ./server
+      - name: Start application container
+        run: docker run -d --name app-server8000 -p 8000:8000 test-image
+      - name: Run integration check
+        run: |
+          docker ps -a
+          curl --fail --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000
+      - name: Stop test container
+        if: always()
+        run: docker rm -f app-server8000
