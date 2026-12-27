@@ -24,11 +24,12 @@ CI с lint/test/build, публикация образа в Docker Hub и авт
 Из корня проекта:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pylint --disable=too-few-public-methods server/application.py
-pytest -v
+python3 -m pip install --target /tmp/devops11-test-deps -r requirements.txt
+PYTHONPATH=/tmp/devops11-test-deps \
+  python3 -m pylint --disable=too-few-public-methods server/application.py
+PYTHONPATH=/tmp/devops11-test-deps \
+  python3 -m pytest -v
+rm -rf /tmp/devops11-test-deps
 ```
 
 > **Скриншот `01-local-tests.png`:** pylint без ошибок и два успешных
@@ -83,8 +84,8 @@ git push -u origin main
 Push в `main` запускает `Publish Docker image`: образ отправляется в Docker Hub,
 а workflow записывает timestamp в Deployment и публикует манифесты в ветку `release`.
 
-> **Скриншот `03-initial-release.png`:** успешные jobs `push_to_registry`
-> и `touch-k8s-manifest` в Actions, а также ветка `release` в репозитории.
+> **Скриншот `03-initial-release.png`:** успешные запуски начальных workflows
+> в Actions. После их завершения в репозитории появляется ветка `release`.
 
 ![Первый релиз](screenshots/03-initial-release.png)
 
@@ -220,8 +221,8 @@ curl http://192.168.122.95:12345
 4. ArgoCD замечает новый коммит и синхронизирует Deployment.
 5. Kubernetes делает Rolling Update на образ с новой страницей.
 
-> **Скриншот `11-release-after-merge.png`:** успешный release workflow
-> после merge и новый коммит `Release ...` в ветке `release`.
+> **Скриншот `11-release-after-merge.png`:** merged Pull Request
+> с успешными проверками; merge в `main` запускает release workflow.
 
 ![Релиз после merge](screenshots/11-release-after-merge.png)
 
@@ -234,8 +235,8 @@ kubectl get deploy devops-psu -n devops-psu \
 curl http://192.168.122.95:12345
 ```
 
-> **Скриншот `12-argocd-synced-v2.png`:** ArgoCD снова Synced/Healthy,
-> новая ревизия Git и новый под приложения.
+> **Скриншот `12-argocd-synced-v2.png`:** история ArgoCD с двумя
+> ревизиями и автоматическим развёртыванием нового релиза.
 
 ![ArgoCD после релиза](screenshots/12-argocd-synced-v2.png)
 
